@@ -1,14 +1,17 @@
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
 from catalog.models import Movie
 
 
 class User(models.Model):
-    name = models.CharField(max_length=150)
-    registration_date = models.DateField()
+    name = models.CharField("имя", max_length=150)
+    registration_date = models.DateField("дата регистрации")
 
     class Meta:
         db_table = "users"
+        verbose_name = "пользователь"
+        verbose_name_plural = "пользователи"
 
     def __str__(self):
         return self.name
@@ -25,14 +28,19 @@ class Review(models.Model):
         on_delete=models.CASCADE,
         related_name="reviews",
     )
-    rating = models.PositiveSmallIntegerField()
-    text = models.TextField(null=True, blank=True)
-    publication_date = models.DateField()
-    recommended = models.BooleanField(default=True)
+    rating = models.PositiveSmallIntegerField(
+        "оценка",
+        validators=[MinValueValidator(1), MaxValueValidator(10)],
+    )
+    text = models.TextField("текст", null=True, blank=True)
+    publication_date = models.DateField("дата публикации")
+    recommended = models.BooleanField("рекомендует", default=True)
 
     class Meta:
         db_table = "reviews"
         ordering = ["-publication_date", "-id"]
+        verbose_name = "отзыв"
+        verbose_name_plural = "отзывы"
 
     @property
     def movie_title(self):

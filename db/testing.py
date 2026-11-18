@@ -7,6 +7,7 @@ from datetime import date
 from pathlib import Path
 
 from django.test import TestCase
+from django.utils.text import slugify
 
 from catalog.models import Movie
 from reviews.models import Review, User
@@ -37,6 +38,10 @@ class TemporaryDatabaseTestCase(TestCase):
                     year=item["year"],
                     genre=item["genre"],
                     director=item.get("director") or None,
+                    slug=(
+                        f"{slugify(item['title'], allow_unicode=True)}"
+                        f"-{item['movie_id']}"
+                    ),
                 )
                 for item in movies
             ]

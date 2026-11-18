@@ -12,6 +12,8 @@ class HomepageTests(TemporaryDatabaseTestCase):
         self.assertTemplateUsed(response, "base.html")
         self.assertTemplateUsed(response, "includes/navigation.html")
         self.assertContains(response, "КиноОтзыв")
+        self.assertEqual(response.context["site_name"], "КиноОтзыв")
+        self.assertEqual(response.context["movies_count"], 5)
 
     def test_homepage_uses_orm_data(self) -> None:
         response = self.client.get(reverse("homepage:index"))

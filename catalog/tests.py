@@ -1,5 +1,7 @@
+from django.contrib.auth import get_user_model
 from django.urls import reverse
 
+from catalog.models import Movie
 from db.testing import TemporaryDatabaseTestCase
 
 
@@ -26,6 +28,34 @@ class CatalogTests(TemporaryDatabaseTestCase):
         self.assertTemplateUsed(response, "catalog/movie_detail.html")
         self.assertContains(response, "Кристофер Нолан")
         self.assertEqual(len(response.context["reviews"]), 2)
+
+    def test_movie_detail_opens_by_slug(self) -> None:
+        movie = Movie.objects.get(pk=1)
+        response = self.client.get(movie.get_absolute_url())
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["movie"].pk, movie.pk)
+
+    def test_generated_title_length_is_updated(self) -> None:
+        movie = Movie.objects.get(pk=1)
+        movie.title = "Новый фильм"
+        movie.save(update_fields=["title"])
+        movie.refresh_from_db()
+
+        self.assertEqual(movie.title_length, len("Новый фильм"))
+
+    def test_movie_admin_is_available_to_superuser(self) -> None:
+        admin_user = get_user_model().objects.create_superuser(
+            username="admin",
+            email="admin@example.com",
+            password="test-password-123",
+        )
+        self.client.force_login(admin_user)
+
+        response = self.client.get(reverse("admin:catalog_movie_changelist"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, Movie.objects.get(pk=1).title)
 
     def test_missing_movie_returns_404(self) -> None:
         response = self.client.get(reverse("catalog:detail", args=[999]))

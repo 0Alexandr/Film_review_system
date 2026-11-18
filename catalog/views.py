@@ -23,11 +23,22 @@ def movie_list(request: HttpRequest) -> HttpResponse:
 
 
 def movie_detail(request: HttpRequest, movie_id: int) -> HttpResponse:
+    return _render_movie_detail(request, pk=movie_id)
+
+
+def movie_detail_by_slug(request: HttpRequest, slug: str) -> HttpResponse:
+    return _render_movie_detail(request, slug=slug)
+
+
+def _render_movie_detail(
+    request: HttpRequest,
+    **lookup: int | str,
+) -> HttpResponse:
     try:
         movie = Movie.objects.annotate(
             reviews_count=Count("reviews"),
             average_rating=Avg("reviews__rating"),
-        ).get(pk=movie_id)
+        ).get(**lookup)
     except Movie.DoesNotExist:
         movie = None
         reviews = []

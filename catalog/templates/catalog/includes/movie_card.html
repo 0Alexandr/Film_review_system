@@ -12,7 +12,7 @@
         <span class="text-muted">Оценок пока нет</span>
       {% endif %}
     </p>
-    <a href="{% url 'catalog:detail' movie.id %}" class="btn btn-film btn-sm">
+    <a href="{{ movie.get_absolute_url }}" class="btn btn-film btn-sm">
       Подробнее
     </a>
   </div>
