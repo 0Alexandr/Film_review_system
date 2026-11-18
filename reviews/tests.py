@@ -13,7 +13,8 @@ class ReviewTests(TemporaryDatabaseTestCase):
             response,
             "reviews/includes/review_verdict.html",
         )
-        self.assertEqual(len(response.context["reviews"]), 7)
+        self.assertEqual(len(response.context["reviews"]), 5)
+        self.assertEqual(response.context["page_obj"].paginator.count, 7)
         self.assertContains(response, "Рекомендует")
         self.assertContains(response, "Не рекомендует")
 
@@ -24,7 +25,17 @@ class ReviewTests(TemporaryDatabaseTestCase):
         )
 
         reviews = response.context["reviews"]
-        self.assertEqual([review["id"] for review in reviews], [4])
+        self.assertEqual([review.id for review in reviews], [4])
+
+    def test_review_list_paginates_and_keeps_filter(self) -> None:
+        response = self.client.get(
+            reverse("reviews:list"),
+            {"recommended": "1", "sort": "rating", "page": "2"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["page_obj"].number, 2)
+        self.assertContains(response, "recommended=1&sort=rating&page=1")
 
     def test_review_detail_opens(self) -> None:
         response = self.client.get(reverse("reviews:detail", args=[1]))

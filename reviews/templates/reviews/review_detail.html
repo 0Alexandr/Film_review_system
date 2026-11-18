@@ -20,11 +20,11 @@
           <dt class="col-sm-3">Оценка</dt>
           <dd class="col-sm-9">{{ review.rating }}/10</dd>
           <dt class="col-sm-3">Дата</dt>
-          <dd class="col-sm-9">{{ review.publication_date }}</dd>
+          <dd class="col-sm-9">{{ review.publication_date|date:"d.m.Y" }}</dd>
           <dt class="col-sm-3">Вердикт</dt>
           <dd class="col-sm-9">{% include "reviews/includes/review_verdict.html" %}</dd>
         </dl>
-        <blockquote class="review-text">{{ review.text|default:"Автор поставил оценку без текста." }}</blockquote>
+                <blockquote class="review-text">{{ review.text|default:"Автор поставил оценку без текста." }}</blockquote>
       </div>
     </div>
   {% else %}
@@ -36,3 +36,4 @@
     ← к списку отзывов
   </a>
 {% endblock %}
+

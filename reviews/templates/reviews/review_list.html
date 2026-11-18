@@ -7,13 +7,13 @@
 
   <div class="btn-group mb-3" role="group" aria-label="Фильтр по вердикту">
     {% for value, label in verdict_filters.items %}
-      <a href="{% url 'reviews:list' %}{% if value %}?recommended={{ value }}{% endif %}"
+      <a href="{% url 'reviews:list' %}?recommended={{ value }}&sort={{ sort }}"
          class="btn btn-sm btn-film{% if value == recommended %} active{% endif %}">
         {{ label }}
       </a>
     {% endfor %}
   </div>
-  <p class="text-muted">Показано отзывов: {{ reviews|length }}</p>
+  <p class="text-muted">Всего отзывов: {{ page_obj.paginator.count }}</p>
 
   <table class="table table-striped bg-white review-table">
     <thead>
@@ -34,7 +34,7 @@
           <td><a href="{% url 'catalog:detail' review.movie_id %}">{{ review.movie_title }}</a></td>
           <td>{{ review.user_name|default:"Аноним" }}</td>
           <td>{{ review.rating }}/10</td>
-          <td>{{ review.publication_date }}</td>
+          <td>{{ review.publication_date|date:"d.m.Y" }}</td>
           <td>{% include "reviews/includes/review_verdict.html" %}</td>
           <td>{{ review.text|default:"—"|truncatechars:40 }}</td>
         </tr>
@@ -45,4 +45,25 @@
       {% endfor %}
     </tbody>
   </table>
+
+  {% if page_obj.paginator.num_pages > 1 %}
+    <nav aria-label="Страницы отзывов">
+      <ul class="pagination">
+        {% if page_obj.has_previous %}
+          <li class="page-item">
+            <a class="page-link" href="?recommended={{ recommended }}&sort={{ sort }}&page={{ page_obj.previous_page_number }}">Назад</a>
+          </li>
+        {% endif %}
+        <li class="page-item disabled">
+          <span class="page-link">{{ page_obj.number }} из {{ page_obj.paginator.num_pages }}</span>
+        </li>
+        {% if page_obj.has_next %}
+          <li class="page-item">
+            <a class="page-link" href="?recommended={{ recommended }}&sort={{ sort }}&page={{ page_obj.next_page_number }}">Вперёд</a>
+          </li>
+        {% endif %}
+      </ul>
+    </nav>
+  {% endif %}
 {% endblock %}
+

@@ -46,13 +46,13 @@ class CatalogTests(TemporaryDatabaseTestCase):
             {"genre": "Фантастика", "min_rating": "8"},
         )
 
-        titles = [movie["title"] for movie in response.context["movies"]]
+        titles = [movie.title for movie in response.context["movies"]]
         self.assertEqual(titles, ["Интерстеллар", "Начало"])
 
     def test_search_by_title(self) -> None:
         response = self.client.get(reverse("catalog:search"), {"q": "Матр"})
 
-        titles = [movie["title"] for movie in response.context["movies"]]
+        titles = [movie.title for movie in response.context["movies"]]
         self.assertEqual(titles, ["Матрица"])
 
     def test_search_value_is_not_part_of_sql(self) -> None:

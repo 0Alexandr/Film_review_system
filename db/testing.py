@@ -2,29 +2,70 @@
 
 from __future__ import annotations
 
-import tempfile
+import json
+from datetime import date
 from pathlib import Path
-from unittest import mock
 
-from django.test import SimpleTestCase
+from django.test import TestCase
 
-from db.import_json import import_all
+from catalog.models import Movie
+from reviews.models import Review, User
 
 
-class TemporaryDatabaseTestCase(SimpleTestCase):
-    """Перед тестами класса создаёт базу из JSON во временном каталоге."""
-
-    @classmethod
-    def setUpClass(cls) -> None:
-        super().setUpClass()
-        cls._tmp_dir = tempfile.TemporaryDirectory()
-        db_path = Path(cls._tmp_dir.name) / "test.sqlite"
-        import_all(db_path)
-        cls._db_patch = mock.patch("db.database.DB_PATH", db_path)
-        cls._db_patch.start()
+class TemporaryDatabaseTestCase(TestCase):
+    """Загружает исходные данные в изолированную тестовую базу Django."""
 
     @classmethod
-    def tearDownClass(cls) -> None:
-        cls._db_patch.stop()
-        cls._tmp_dir.cleanup()
-        super().tearDownClass()
+    def setUpTestData(cls) -> None:
+        data_dir = Path(__file__).resolve().parent.parent / "data"
+
+        movies = json.loads(
+            (data_dir / "movies.json").read_text(encoding="utf-8")
+        )
+        users = json.loads(
+            (data_dir / "users.json").read_text(encoding="utf-8")
+        )
+        reviews = json.loads(
+            (data_dir / "reviews.json").read_text(encoding="utf-8")
+        )
+
+        Movie.objects.bulk_create(
+            [
+                Movie(
+                    id=item["movie_id"],
+                    title=item["title"],
+                    year=item["year"],
+                    genre=item["genre"],
+                    director=item.get("director") or None,
+                )
+                for item in movies
+            ]
+        )
+        User.objects.bulk_create(
+            [
+                User(
+                    id=item["user_id"],
+                    name=item["name"],
+                    registration_date=date.fromisoformat(
+                        item["registration_date"]
+                    ),
+                )
+                for item in users
+            ]
+        )
+        Review.objects.bulk_create(
+            [
+                Review(
+                    id=item["review_id"],
+                    movie_id=item["movie_id"],
+                    user_id=item["user_id"],
+                    rating=item["rating"],
+                    text=item.get("text") or None,
+                    publication_date=date.fromisoformat(
+                        item["publication_date"]
+                    ),
+                    recommended=item["recommended"],
+                )
+                for item in reviews
+            ]
+        )

@@ -13,13 +13,13 @@ class HomepageTests(TemporaryDatabaseTestCase):
         self.assertTemplateUsed(response, "includes/navigation.html")
         self.assertContains(response, "КиноОтзыв")
 
-    def test_homepage_uses_sqlite_data(self) -> None:
+    def test_homepage_uses_orm_data(self) -> None:
         response = self.client.get(reverse("homepage:index"))
 
         self.assertEqual(response.context["statistics"]["movies_count"], 5)
         self.assertEqual(len(response.context["top_movies"]), 3)
         self.assertEqual(
-            response.context["top_movies"][0]["title"],
+            response.context["top_movies"][0].title,
             "Интерстеллар",
         )
         self.assertEqual(len(response.context["latest_reviews"]), 5)
