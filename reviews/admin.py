@@ -32,9 +32,15 @@ class ReviewAdmin(admin.ModelAdmin):
         "user",
         "rating",
         "recommended",
+        "status",
         "publication_date",
     )
-    list_filter = ("recommended", "publication_date", "movie__genre")
+    list_filter = (
+        "status",
+        "recommended",
+        "publication_date",
+        "movie__genre",
+    )
     search_fields = ("movie__title", "user__name", "text")
     ordering = ("-publication_date", "-id")
     list_select_related = ("movie", "user")

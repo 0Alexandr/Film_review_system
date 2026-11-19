@@ -1,5 +1,9 @@
+import io
+
 from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
+from PIL import Image
 
 from catalog.models import Movie
 from db.testing import TemporaryDatabaseTestCase
@@ -94,3 +98,28 @@ class CatalogTests(TemporaryDatabaseTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(len(response.context["movies"]), 0)
         self.assertContains(response, "фильмы не найдены")
+
+    def test_movie_poster_is_uploaded_and_shown(self) -> None:
+        buffer = io.BytesIO()
+        Image.new("RGB", (8, 8), "red").save(buffer, format="PNG")
+        poster = SimpleUploadedFile(
+            "poster.png",
+            buffer.getvalue(),
+            content_type="image/png",
+        )
+        response = self.client.post(
+            reverse("catalog:update", args=[1]),
+            {
+                "title": "Интерстеллар",
+                "year": 2014,
+                "genre": "Фантастика",
+                "director": "Кристофер Нолан",
+                "poster": poster,
+            },
+        )
+        movie = Movie.objects.get(pk=1)
+
+        self.assertRedirects(response, movie.get_absolute_url())
+        self.assertTrue(movie.poster.name.startswith("posters/"))
+        page = self.client.get(movie.get_absolute_url())
+        self.assertContains(page, movie.poster.url)

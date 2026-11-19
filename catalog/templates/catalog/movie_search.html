@@ -6,27 +6,15 @@
   <h1>Поиск фильмов</h1>
 
   <form method="get" class="search-form row g-3 align-items-end mb-4">
-    <div class="col-md-4">
-      <label for="q" class="form-label">Название содержит</label>
-      <input type="text" id="q" name="q" value="{{ query }}" class="form-control"
-             placeholder="например, Матр">
-    </div>
-    <div class="col-md-3">
-      <label for="genre" class="form-label">Жанр</label>
-      <select id="genre" name="genre" class="form-select">
-        <option value="">Любой</option>
-        {% for item in genres %}
-          <option value="{{ item.genre }}" {% if item.genre == genre %}selected{% endif %}>
-            {{ item.genre }}
-          </option>
+    {% for field in form %}
+      <div class="col-md-3">
+        <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% for error in field.errors %}
+          <div class="invalid-feedback d-block">{{ error }}</div>
         {% endfor %}
-      </select>
-    </div>
-    <div class="col-md-3">
-      <label for="min_rating" class="form-label">Средняя оценка не ниже</label>
-      <input type="number" id="min_rating" name="min_rating" min="0" max="10" step="0.5"
-             value="{{ min_rating|floatformat:"-1" }}" class="form-control">
-    </div>
+      </div>
+    {% endfor %}
     <div class="col-md-2">
       <button type="submit" class="btn btn-film w-100">Найти</button>
     </div>

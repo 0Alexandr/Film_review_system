@@ -1,4 +1,7 @@
 <article class="card movie-card h-100">
+  {% if movie.poster %}
+    <img src="{{ movie.poster.url }}" alt="" class="card-img-top movie-poster">
+  {% endif %}
   <div class="card-body">
     <h2 class="card-title h5">{{ movie.title|default:"Без названия" }}</h2>
     <p class="card-text text-muted mb-2">

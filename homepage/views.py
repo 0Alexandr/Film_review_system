@@ -3,25 +3,24 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import render
 
 from catalog.models import Movie
-from reviews.models import Review
+from reviews.models import Review, published_movie_annotations
 
 
 def index(request: HttpRequest) -> HttpResponse:
+    published = Review.objects.active()
     statistics = {
         "movies_count": Movie.objects.count(),
         "rated_movies_count": Movie.objects.filter(
-            reviews__isnull=False
+            reviews__status=Review.Status.PUBLISHED,
         ).distinct().count(),
-        "average_rating": Review.objects.aggregate(
-            value=Avg("rating")
-        )["value"],
+        "average_rating": published.aggregate(value=Avg("rating"))["value"],
     }
     top_movies = (
-        Movie.objects.annotate(average_rating=Avg("reviews__rating"))
-        .filter(reviews__isnull=False)
+        Movie.objects.annotate(**published_movie_annotations())
+        .filter(reviews_count__gt=0)
         .order_by("-average_rating", "title")[:3]
     )
-    latest_reviews = Review.objects.select_related("movie", "user").order_by(
+    latest_reviews = published.select_related("movie", "user").order_by(
         "-publication_date", "-id"
     )[:5]
     return render(

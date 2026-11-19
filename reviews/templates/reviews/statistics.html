@@ -45,7 +45,7 @@
               <td>{{ item.genre }}</td>
               <td>{{ item.movies_count }}</td>
               <td>{{ item.reviews_count }}</td>
-              <td>{{ item.average_rating|default:"–" }}</td>
+              <td>{{ item.average_rating|default:"–"|floatformat:1 }}</td>
             </tr>
           {% empty %}
             <tr><td colspan="4">Данные отсутствуют.</td></tr>
@@ -63,9 +63,9 @@
         <tbody>
           {% for item in users %}
             <tr>
-              <td>{{ item.user_name }}</td>
+              <td>{{ item.name }}</td>
               <td>{{ item.reviews_count }}</td>
-              <td>{{ item.average_rating|default:"–" }}</td>
+              <td>{{ item.average_rating|default:"–"|floatformat:1 }}</td>
               <td>{{ item.recommended_count|default:0 }}</td>
             </tr>
           {% empty %}

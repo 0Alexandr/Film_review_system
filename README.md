@@ -348,8 +348,8 @@ py -m venv venv
 
 ## Дальнейшее развитие
 
-Административная панель, формы Django для создания и редактирования фильмов
-и отзывов.
+Формы Django для создания и редактирования фильмов и отзывов описаны в разделе
+«Формы Django (ПР11)».
 # Django ORM (ПР9)
 
 Веб-представления проекта работают через Django ORM. Модели находятся в `catalog.models` (`Movie`) и `reviews.models` (`User`, `Review`). Модели используют существующие таблицы `movies`, `users`, `reviews` посредством `Meta.db_table`; база указана как `data/filmreviews.sqlite`. Идентификаторы и связи исходных данных сохранены.
@@ -386,6 +386,32 @@ python manage.py createsuperuser
 ```
 
 Проверка ПР10:
+
+```powershell
+python manage.py check
+python manage.py makemigrations --check --dry-run
+python manage.py test
+python -m pytest -q
+python -m flake8 .
+```
+
+# Формы Django (ПР11)
+
+Фильтр отзывов — класс `ReviewFilterForm` (`forms.Form`): фильм, автор, вердикт,
+дата и сортировка приходят через GET и применяются только после `is_valid()`.
+Создание и изменение отзыва — `ReviewForm` (`ModelForm`). В форме нет поля
+`status`: новый отзыв публикуется, а отмена отдельным POST-запросом вызывает
+`Review.cancel()` и ставит статус «Отменён». Отменённый отзыв остаётся в базе,
+не попадает в `Review.objects.active()` и не мешает тому же автору снова
+написать отзыв на этот фильм. Дата публикации не может быть прошедшей;
+при редактировании уже сохранённая дата не считается ошибкой. Повторный
+опубликованный отзыв того же автора на тот же фильм отклоняется, а текущая
+запись при редактировании исключается через `exclude(pk=...)`.
+
+Постер фильма — `ImageField` `Movie.poster`. Форма `MovieForm` принимает файл
+(`request.FILES`, `enctype="multipart/form-data"`), файлы лежат в `media/`,
+адрес задаётся `MEDIA_URL`. Все POST-формы содержат `{% csrf_token %}`.
+Отмена отзыва методом GET возвращает 405.
 
 ```powershell
 python manage.py check
