@@ -1,12 +1,11 @@
 {% extends "base.html" %}
 
-{% block title %}Отзывы – КиноОтзыв{% endblock %}
-
 {% block content %}
   <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
-    <h1 class="mb-0">Отзывы</h1>
+    <h1 class="mb-0">{{ title }}</h1>
     <a href="{% url 'reviews:create' %}" class="btn btn-film">Добавить отзыв</a>
   </div>
+  <p>{{ page_description }}</p>
 
   <form method="get" class="row g-3 align-items-end mb-3">
     {% for field in form %}
@@ -22,7 +21,10 @@
       <button type="submit" class="btn btn-film w-100">Показать</button>
     </div>
   </form>
-  <p class="text-muted">Всего отзывов: {{ page_obj.paginator.count }}</p>
+  {% if error %}
+    <p class="text-danger">{{ error }}</p>
+  {% endif %}
+  <p class="text-muted">Всего активных отзывов по выбранным условиям: {{ total_reviews }}</p>
 
   <table class="table table-striped bg-white review-table">
     <thead>
@@ -55,20 +57,26 @@
     </tbody>
   </table>
 
-  {% if page_obj.paginator.num_pages > 1 %}
+  {% if is_paginated %}
     <nav aria-label="Страницы отзывов">
       <ul class="pagination">
         {% if page_obj.has_previous %}
           <li class="page-item">
-            <a class="page-link" href="?recommended={{ recommended }}&sort={{ sort }}&page={{ page_obj.previous_page_number }}">Назад</a>
+            <a class="page-link" href="{% querystring page=page_obj.previous_page_number %}">Назад</a>
           </li>
         {% endif %}
-        <li class="page-item disabled">
-          <span class="page-link">{{ page_obj.number }} из {{ page_obj.paginator.num_pages }}</span>
-        </li>
+        {% for page_number in page_obj.paginator.page_range %}
+          <li class="page-item {% if page_number == page_obj.number %}active{% endif %}">
+            {% if page_number == page_obj.number %}
+              <span class="page-link">{{ page_number }}</span>
+            {% else %}
+              <a class="page-link" href="{% querystring page=page_number %}">{{ page_number }}</a>
+            {% endif %}
+          </li>
+        {% endfor %}
         {% if page_obj.has_next %}
           <li class="page-item">
-            <a class="page-link" href="?recommended={{ recommended }}&sort={{ sort }}&page={{ page_obj.next_page_number }}">Вперёд</a>
+            <a class="page-link" href="{% querystring page=page_obj.next_page_number %}">Вперёд</a>
           </li>
         {% endif %}
       </ul>

@@ -1,16 +1,16 @@
 from django.contrib import messages
-from django.core.paginator import Paginator
 from django.db.models import Avg, Count, Max, Min, Q, Sum
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
+from django.views.generic import CreateView, DetailView, ListView, UpdateView
 
 from catalog.models import Movie
+from filmreviews.utils import DataMixin
 from reviews.forms import ReviewFilterForm, ReviewForm
 from reviews.models import Review, User
-
-SORT_FIELDS = {"date": "-publication_date", "rating": "-rating"}
 
 
 def parse_min_reviews(value: str | None) -> int:
@@ -20,97 +20,128 @@ def parse_min_reviews(value: str | None) -> int:
         return 2
 
 
-def review_list(request: HttpRequest) -> HttpResponse:
-    form = ReviewFilterForm(request.GET or None)
-    reviews = Review.objects.active().select_related("movie", "user")
-    recommended = ""
-    sort = "date"
-    if form.is_valid():
-        movie = form.cleaned_data.get("movie")
-        user = form.cleaned_data.get("user")
-        recommended = form.cleaned_data.get("recommended") or ""
-        publication_date = form.cleaned_data.get("publication_date")
-        sort = form.cleaned_data.get("sort") or "date"
-        if movie:
-            reviews = reviews.filter(movie=movie)
-        if user:
-            reviews = reviews.filter(user=user)
-        if recommended == "1":
-            reviews = reviews.filter(recommended=True)
-        elif recommended == "0":
-            reviews = reviews.filter(recommended=False)
-        if publication_date:
-            reviews = reviews.filter(publication_date=publication_date)
-    reviews = reviews.order_by(
-        SORT_FIELDS.get(sort, "-publication_date"), "-id",
-    )
-    page_obj = Paginator(reviews, 5).get_page(request.GET.get("page"))
-    return render(
-        request,
-        "reviews/review_list.html",
-        {
-            "form": form,
-            "reviews": page_obj,
-            "recommended": recommended,
-            "sort": sort,
-            "page_obj": page_obj,
-        },
-    )
+class ReviewListView(DataMixin, ListView):
+    model = Review
+    template_name = "reviews/review_list.html"
+    context_object_name = "reviews"
+    # Пустой фильтр показывает страницу, а не ошибку 404.
+    allow_empty = True
+    title_page = "Список отзывов"
+    extra_context = {
+        "page_description": "Просмотр и фильтрация опубликованных отзывов",
+    }
 
-
-def review_detail(request: HttpRequest, review_id: int) -> HttpResponse:
-    try:
-        review = get_object_or_404(
-            Review.objects.active().select_related("movie", "user"),
-            pk=review_id,
+    def get_queryset(self):
+        """Активные отзывы с фильтрами и сортировкой из GET-запроса."""
+        self.filter_form = ReviewFilterForm(self.request.GET or None)
+        self.filter_valid = (
+            self.filter_form.is_bound and self.filter_form.is_valid()
         )
-    except Http404:
-        review = None
-    return render(
-        request,
-        "reviews/review_detail.html",
-        {"review": review},
-        status=404 if review is None else 200,
-    )
+        self.sort = "date"
+        reviews = Review.objects.active().select_related("movie", "user")
+        if self.filter_valid:
+            data = self.filter_form.cleaned_data
+            self.sort = data.get("sort") or "date"
+            movie = data.get("movie")
+            user = data.get("user")
+            recommended = data.get("recommended") or ""
+            publication_date = data.get("publication_date")
+            if movie:
+                reviews = reviews.filter(movie=movie)
+            if user:
+                reviews = reviews.filter(user=user)
+            if recommended == "1":
+                reviews = reviews.filter(recommended=True)
+            elif recommended == "0":
+                reviews = reviews.filter(recommended=False)
+            if publication_date:
+                reviews = reviews.filter(publication_date=publication_date)
+        sort_fields = {
+            "date": "-publication_date",
+            "rating": "-rating",
+        }
+        sort_field = sort_fields.get(self.sort, "-publication_date")
+        return reviews.order_by(sort_field, "-id")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["total_reviews"] = self.get_queryset().count()
+        context["form"] = self.filter_form
+        context["sort"] = self.sort
+        if self.filter_form.is_bound and not self.filter_valid:
+            context["error"] = "Проверьте введённые значения фильтров."
+        else:
+            context["error"] = None
+        return context
 
 
-def review_create(request: HttpRequest) -> HttpResponse:
-    if request.method == "POST":
-        form = ReviewForm(request.POST)
-        if form.is_valid():
-            review = form.save()
-            messages.success(request, "Отзыв опубликован.")
-            return redirect("reviews:detail", review.pk)
-    else:
-        form = ReviewForm(
-            initial={"publication_date": timezone.localdate()},
+class ReviewDetailView(DataMixin, DetailView):
+    model = Review
+    template_name = "reviews/review_detail.html"
+    context_object_name = "review"
+    pk_url_kwarg = "review_id"
+
+    def get_queryset(self):
+        return Review.objects.active().select_related("movie", "user")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        return self.get_mixin_context(
+            context,
+            title=f"Отзыв №{self.object.pk}",
         )
-    return render(
-        request,
-        "reviews/review_form.html",
-        {"form": form, "title": "Новый отзыв"},
-    )
+
+    def get(self, request, *args, **kwargs):
+        try:
+            self.object = self.get_object()
+        except Http404:
+            return render(
+                request,
+                self.template_name,
+                {"review": None},
+                status=404,
+            )
+        context = self.get_context_data(object=self.object)
+        return self.render_to_response(context)
 
 
-def review_update(request: HttpRequest, review_id: int) -> HttpResponse:
-    review = get_object_or_404(Review.objects.active(), pk=review_id)
-    if request.method == "POST":
-        form = ReviewForm(request.POST, instance=review)
-        if form.is_valid():
-            form.save()
-            messages.success(request, "Отзыв обновлён.")
-            return redirect("reviews:detail", review.pk)
-    else:
-        form = ReviewForm(instance=review)
-    return render(
-        request,
-        "reviews/review_form.html",
-        {
-            "form": form,
-            "title": f"Изменить отзыв №{review.pk}",
-            "review": review,
-        },
-    )
+class ReviewCreateView(DataMixin, CreateView):
+    model = Review
+    form_class = ReviewForm
+    template_name = "reviews/review_form.html"
+    title_page = "Создание отзыва"
+
+    def get_initial(self):
+        initial = super().get_initial()
+        initial.setdefault("publication_date", timezone.localdate())
+        return initial
+
+    def form_valid(self, form):
+        # Автор остаётся полем формы: вход в систему появится в ПР14,
+        # а таблица users не связана с учётной записью Django.
+        messages.success(self.request, "Отзыв опубликован.")
+        return super().form_valid(form)
+
+    def get_success_url(self):
+        return reverse("reviews:detail", args=[self.object.pk])
+
+
+class ReviewUpdateView(DataMixin, UpdateView):
+    model = Review
+    form_class = ReviewForm
+    template_name = "reviews/review_form.html"
+    pk_url_kwarg = "review_id"
+    title_page = "Редактирование отзыва"
+
+    def get_queryset(self):
+        return Review.objects.active()
+
+    def form_valid(self, form):
+        messages.success(self.request, "Отзыв обновлён.")
+        return super().form_valid(form)
+
+    def get_success_url(self):
+        return reverse("reviews:detail", args=[self.object.pk])
 
 
 @require_POST

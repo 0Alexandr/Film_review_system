@@ -1,9 +1,5 @@
 {% extends "base.html" %}
 
-{% block title %}
-  {% if movie %}{{ movie.title }} – КиноОтзыв{% else %}Фильм не найден – КиноОтзыв{% endif %}
-{% endblock %}
-
 {% block content %}
   {% if movie %}
     <div class="card movie-card">

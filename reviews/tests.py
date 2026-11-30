@@ -37,7 +37,10 @@ class ReviewTests(TemporaryDatabaseTestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context["page_obj"].number, 2)
-        self.assertContains(response, "recommended=1&sort=rating&page=1")
+        self.assertContains(
+            response,
+            "recommended=1&amp;sort=rating&amp;page=1",
+        )
 
     def test_review_detail_opens(self) -> None:
         response = self.client.get(reverse("reviews:detail", args=[1]))

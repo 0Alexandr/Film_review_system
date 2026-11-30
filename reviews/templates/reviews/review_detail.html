@@ -1,9 +1,5 @@
 {% extends "base.html" %}
 
-{% block title %}
-  {% if review %}Отзыв №{{ review.id }} – КиноОтзыв{% else %}Отзыв не найден – КиноОтзыв{% endif %}
-{% endblock %}
-
 {% block content %}
   {% if review %}
     <div class="card review-card">

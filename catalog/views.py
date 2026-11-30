@@ -1,10 +1,12 @@
 from django.contrib import messages
 from django.db.models import Q
-from django.http import HttpRequest, HttpResponse
-from django.shortcuts import get_object_or_404, redirect, render
+from django.http import Http404, HttpRequest, HttpResponse
+from django.shortcuts import render
+from django.views.generic import CreateView, DetailView, UpdateView
 
 from catalog.forms import MovieForm, MovieSearchForm
 from catalog.models import Movie
+from filmreviews.utils import DataMixin
 from reviews.models import Review, published_movie_annotations
 
 
@@ -15,38 +17,42 @@ def movie_list(request: HttpRequest) -> HttpResponse:
     return render(request, "catalog/movie_list.html", {"movies": movies})
 
 
-def movie_detail(request: HttpRequest, movie_id: int) -> HttpResponse:
-    return _render_movie_detail(request, pk=movie_id)
+class MovieDetailView(DataMixin, DetailView):
+    model = Movie
+    template_name = "catalog/movie_detail.html"
+    context_object_name = "movie"
+    pk_url_kwarg = "movie_id"
+    slug_field = "slug"
+    slug_url_kwarg = "slug"
 
+    def get_queryset(self):
+        return Movie.objects.annotate(**published_movie_annotations())
 
-def movie_detail_by_slug(request: HttpRequest, slug: str) -> HttpResponse:
-    return _render_movie_detail(request, slug=slug)
-
-
-def _render_movie_detail(
-    request: HttpRequest,
-    **lookup: int | str,
-) -> HttpResponse:
-    try:
-        movie = Movie.objects.annotate(
-            **published_movie_annotations(),
-        ).get(**lookup)
-    except Movie.DoesNotExist:
-        movie = None
-        reviews = []
-    else:
-        reviews = (
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["reviews"] = (
             Review.objects.active()
-            .filter(movie=movie)
+            .filter(movie=self.object)
             .select_related("user")
             .order_by("-publication_date")
         )
-    return render(
-        request,
-        "catalog/movie_detail.html",
-        {"movie": movie, "reviews": reviews},
-        status=404 if movie is None else 200,
-    )
+        return self.get_mixin_context(
+            context,
+            title=f"Фильм: {self.object.title}",
+        )
+
+    def get(self, request, *args, **kwargs):
+        try:
+            self.object = self.get_object()
+        except Http404:
+            return render(
+                request,
+                self.template_name,
+                {"movie": None, "reviews": []},
+                status=404,
+            )
+        context = self.get_context_data(object=self.object)
+        return self.render_to_response(context)
 
 
 def movie_search(request: HttpRequest) -> HttpResponse:
@@ -84,34 +90,30 @@ def movie_search(request: HttpRequest) -> HttpResponse:
     )
 
 
-def movie_create(request: HttpRequest) -> HttpResponse:
-    if request.method == "POST":
-        form = MovieForm(request.POST, request.FILES)
-        if form.is_valid():
-            movie = form.save()
-            messages.success(request, "Фильм добавлен.")
-            return redirect(movie.get_absolute_url())
-    else:
-        form = MovieForm()
-    return render(
-        request,
-        "catalog/movie_form.html",
-        {"form": form, "title": "Новый фильм"},
-    )
+class MovieCreateView(DataMixin, CreateView):
+    model = Movie
+    form_class = MovieForm
+    template_name = "catalog/movie_form.html"
+    title_page = "Новый фильм"
+
+    def form_valid(self, form):
+        messages.success(self.request, "Фильм добавлен.")
+        return super().form_valid(form)
+
+    def get_success_url(self):
+        return self.object.get_absolute_url()
 
 
-def movie_update(request: HttpRequest, movie_id: int) -> HttpResponse:
-    movie = get_object_or_404(Movie, pk=movie_id)
-    if request.method == "POST":
-        form = MovieForm(request.POST, request.FILES, instance=movie)
-        if form.is_valid():
-            movie = form.save()
-            messages.success(request, "Карточка фильма обновлена.")
-            return redirect(movie.get_absolute_url())
-    else:
-        form = MovieForm(instance=movie)
-    return render(
-        request,
-        "catalog/movie_form.html",
-        {"form": form, "title": f"Изменить «{movie.title}»", "movie": movie},
-    )
+class MovieUpdateView(DataMixin, UpdateView):
+    model = Movie
+    form_class = MovieForm
+    template_name = "catalog/movie_form.html"
+    pk_url_kwarg = "movie_id"
+    title_page = "Редактирование фильма"
+
+    def form_valid(self, form):
+        messages.success(self.request, "Карточка фильма обновлена.")
+        return super().form_valid(form)
+
+    def get_success_url(self):
+        return self.object.get_absolute_url()

@@ -420,3 +420,36 @@ python manage.py test
 python -m pytest -q
 python -m flake8 .
 ```
+
+# Классовые представления (ПР13)
+
+Главная страница — `HomePageView` (`TemplateView`): шаблон `homepage/index.html`,
+статистика, три лучших фильма и последние отзывы собираются в `get_context_data()`.
+
+Список отзывов — `ReviewListView` (`DataMixin`, `ListView`). Выборка активных
+отзывов, фильтр и сортировка — в `get_queryset()`. На странице 5 записей
+(`paginate_by` задаёт примесь). Пустой результат не даёт 404: `allow_empty = True`.
+Переход между страницами использует `{% querystring %}`, поэтому фильтр и
+сортировка остаются в адресе. Заголовок и описание страницы приходят из примеси,
+общее число отзывов по фильтру — из `get_context_data()` (`total_reviews`).
+
+Карточка отзыва — `ReviewDetailView` (`DetailView`), параметр URL `review_id`.
+Карточка фильма — `MovieDetailView`: тот же класс открывает фильм по номеру и по
+`slug`. Заголовки вкладок «Отзыв № N» и «Фильм: название» собирает `DataMixin`.
+
+Создание и изменение отзыва — `ReviewCreateView` и `ReviewUpdateView`. Форма
+по-прежнему `ReviewForm`: дата и запрет второго опубликованного отзыва того же
+автора на тот же фильм проверяются в форме, текущая запись исключается через
+`exclude(pk=...)`. Автор выбирается в форме: вход пользователя появится в ПР14,
+таблица `users` с учётной записью Django не связана. Отмена отзыва остаётся
+функцией с `@require_POST` и `Review.cancel()`.
+
+Примесь `DataMixin` лежит в `filmreviews/utils.py`: `title_page`, `paginate_by`,
+`extra_context` и `get_mixin_context()`. В списке наследования она стоит первой.
+
+```powershell
+python manage.py check
+python manage.py test
+python -m pytest -q
+python -m flake8 .
+```
