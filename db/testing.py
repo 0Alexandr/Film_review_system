@@ -6,11 +6,14 @@ import json
 from datetime import date
 from pathlib import Path
 
+from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.utils.text import slugify
 
 from catalog.models import Movie
-from reviews.models import Review, User
+from reviews.models import Review
+
+DEMO_PASSWORD = "Film-review-17"
 
 
 class TemporaryDatabaseTestCase(TestCase):
@@ -46,18 +49,15 @@ class TemporaryDatabaseTestCase(TestCase):
                 for item in movies
             ]
         )
-        User.objects.bulk_create(
-            [
-                User(
-                    id=item["user_id"],
-                    name=item["name"],
-                    registration_date=date.fromisoformat(
-                        item["registration_date"]
-                    ),
-                )
-                for item in users
-            ]
-        )
+        account = get_user_model()
+        for item in users:
+            account.objects.create_user(
+                id=item["user_id"],
+                username=f"user{item['user_id']}",
+                name=item["name"],
+                email=f"user{item['user_id']}@example.com",
+                password=DEMO_PASSWORD,
+            )
         Review.objects.bulk_create(
             [
                 Review(

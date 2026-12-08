@@ -438,17 +438,46 @@ python -m flake8 .
 `slug`. Заголовки вкладок «Отзыв № N» и «Фильм: название» собирает `DataMixin`.
 
 Создание и изменение отзыва — `ReviewCreateView` и `ReviewUpdateView`. Форма
-по-прежнему `ReviewForm`: дата и запрет второго опубликованного отзыва того же
-автора на тот же фильм проверяются в форме, текущая запись исключается через
-`exclude(pk=...)`. Автор выбирается в форме: вход пользователя появится в ПР14,
-таблица `users` с учётной записью Django не связана. Отмена отзыва остаётся
-функцией с `@require_POST` и `Review.cancel()`.
+`ReviewForm` проверяет дату и запрет второго опубликованного отзыва того же
+автора на тот же фильм. С ПР14 автор назначается на сервере, поле автора из
+формы убрано. Отмена отзыва — `@login_required` и `@require_POST`.
 
 Примесь `DataMixin` лежит в `filmreviews/utils.py`: `title_page`, `paginate_by`,
 `extra_context` и `get_mixin_context()`. В списке наследования она стоит первой.
 
 ```powershell
 python manage.py check
+python manage.py test
+python -m pytest -q
+python -m flake8 .
+```
+
+# Пользователи Django (ПР14)
+
+Учётные записи — модель `users.User` (`AbstractUser`). Настройка
+`AUTH_USER_MODEL = "users.User"`. У отзыва поле автора ссылается на
+`settings.AUTH_USER_MODEL`. Дополнительное поле `name` показывается в навигации.
+
+Регистрация — `CustomUserCreationForm` и `RegisterView`. После неё открывается
+страница `users:register_done`. Вход и выход — `LoginView` и `LogoutView`.
+Выход отправляется POST-запросом. Смена пароля и восстановление используют
+встроенные представления Django. Письма сохраняются в каталог `sent_emails`
+(`filebased.EmailBackend`). Профиль редактирует имя и почту, логин в форму не входит.
+
+Список, карточка, создание, изменение и отмена отзыва доступны только
+вошедшему пользователю и только для его отзывов. Владелец нового отзыва
+назначается на сервере: `form.instance.user = self.request.user`. Чужой отзыв
+по прямому адресу даёт 404. Каталог фильмов и статистика остаются открытыми.
+Фильтр по автору из списка убран. Группа «Менеджеры отзывов» получает права
+просмотра, изменения и `reviews.cancel_review`. У участника группы в навигации
+виден значок «Менеджер».
+
+Демонстрационные учётные записи после переноса данных: логин `user1`, `user2`,
+`user3`, пароль `Film-review-17`. `user1` входит в группу менеджеров.
+
+```powershell
+python manage.py check
+python manage.py makemigrations --check --dry-run
 python manage.py test
 python -m pytest -q
 python -m flake8 .

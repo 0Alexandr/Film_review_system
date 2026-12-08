@@ -1,21 +1,9 @@
+from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Avg, Count, Q
 
 from catalog.models import Movie
-
-
-class User(models.Model):
-    name = models.CharField("имя", max_length=150)
-    registration_date = models.DateField("дата регистрации")
-
-    class Meta:
-        db_table = "users"
-        verbose_name = "пользователь"
-        verbose_name_plural = "пользователи"
-
-    def __str__(self):
-        return self.name
 
 
 class ReviewQuerySet(models.QuerySet):
@@ -46,9 +34,10 @@ class Review(models.Model):
         related_name="reviews",
     )
     user = models.ForeignKey(
-        User,
-        on_delete=models.CASCADE,
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
         related_name="reviews",
+        verbose_name="автор",
     )
     rating = models.PositiveSmallIntegerField(
         "оценка",
@@ -71,6 +60,9 @@ class Review(models.Model):
         ordering = ["-publication_date", "-id"]
         verbose_name = "отзыв"
         verbose_name_plural = "отзывы"
+        permissions = [
+            ("cancel_review", "Может отменять любые отзывы"),
+        ]
 
     @property
     def movie_title(self):

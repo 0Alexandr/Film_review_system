@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+
+{% block title %}Регистрация завершена – КиноОтзыв{% endblock %}
+
+{% block content %}
+<h1>Регистрация завершена</h1>
+<p>Учётная запись создана. Теперь вы можете войти в систему.</p>
+<a class="btn btn-film" href="{% url 'users:login' %}">Перейти к входу</a>
+{% endblock %}

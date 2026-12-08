@@ -1,4 +1,7 @@
 from django.contrib import messages
+from django.contrib.auth import get_user_model
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db.models import Avg, Count, Max, Min, Q, Sum
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -10,7 +13,7 @@ from django.views.generic import CreateView, DetailView, ListView, UpdateView
 from catalog.models import Movie
 from filmreviews.utils import DataMixin
 from reviews.forms import ReviewFilterForm, ReviewForm
-from reviews.models import Review, User
+from reviews.models import Review
 
 
 def parse_min_reviews(value: str | None) -> int:
@@ -20,7 +23,7 @@ def parse_min_reviews(value: str | None) -> int:
         return 2
 
 
-class ReviewListView(DataMixin, ListView):
+class ReviewListView(LoginRequiredMixin, DataMixin, ListView):
     model = Review
     template_name = "reviews/review_list.html"
     context_object_name = "reviews"
@@ -38,18 +41,17 @@ class ReviewListView(DataMixin, ListView):
             self.filter_form.is_bound and self.filter_form.is_valid()
         )
         self.sort = "date"
-        reviews = Review.objects.active().select_related("movie", "user")
+        reviews = Review.objects.active().filter(
+            user=self.request.user,
+        ).select_related("movie", "user")
         if self.filter_valid:
             data = self.filter_form.cleaned_data
             self.sort = data.get("sort") or "date"
             movie = data.get("movie")
-            user = data.get("user")
             recommended = data.get("recommended") or ""
             publication_date = data.get("publication_date")
             if movie:
                 reviews = reviews.filter(movie=movie)
-            if user:
-                reviews = reviews.filter(user=user)
             if recommended == "1":
                 reviews = reviews.filter(recommended=True)
             elif recommended == "0":
@@ -75,14 +77,18 @@ class ReviewListView(DataMixin, ListView):
         return context
 
 
-class ReviewDetailView(DataMixin, DetailView):
+class ReviewDetailView(LoginRequiredMixin, DataMixin, DetailView):
     model = Review
     template_name = "reviews/review_detail.html"
     context_object_name = "review"
     pk_url_kwarg = "review_id"
 
     def get_queryset(self):
-        return Review.objects.active().select_related("movie", "user")
+        return (
+            Review.objects.active()
+            .filter(user=self.request.user)
+            .select_related("movie", "user")
+        )
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -105,7 +111,7 @@ class ReviewDetailView(DataMixin, DetailView):
         return self.render_to_response(context)
 
 
-class ReviewCreateView(DataMixin, CreateView):
+class ReviewCreateView(LoginRequiredMixin, DataMixin, CreateView):
     model = Review
     form_class = ReviewForm
     template_name = "reviews/review_form.html"
@@ -116,9 +122,13 @@ class ReviewCreateView(DataMixin, CreateView):
         initial.setdefault("publication_date", timezone.localdate())
         return initial
 
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["author"] = self.request.user
+        return kwargs
+
     def form_valid(self, form):
-        # Автор остаётся полем формы: вход в систему появится в ПР14,
-        # а таблица users не связана с учётной записью Django.
+        form.instance.user = self.request.user
         messages.success(self.request, "Отзыв опубликован.")
         return super().form_valid(form)
 
@@ -126,7 +136,7 @@ class ReviewCreateView(DataMixin, CreateView):
         return reverse("reviews:detail", args=[self.object.pk])
 
 
-class ReviewUpdateView(DataMixin, UpdateView):
+class ReviewUpdateView(LoginRequiredMixin, DataMixin, UpdateView):
     model = Review
     form_class = ReviewForm
     template_name = "reviews/review_form.html"
@@ -134,7 +144,7 @@ class ReviewUpdateView(DataMixin, UpdateView):
     title_page = "Редактирование отзыва"
 
     def get_queryset(self):
-        return Review.objects.active()
+        return Review.objects.active().filter(user=self.request.user)
 
     def form_valid(self, form):
         messages.success(self.request, "Отзыв обновлён.")
@@ -144,9 +154,14 @@ class ReviewUpdateView(DataMixin, UpdateView):
         return reverse("reviews:detail", args=[self.object.pk])
 
 
+@login_required
 @require_POST
 def review_cancel(request: HttpRequest, review_id: int) -> HttpResponse:
-    review = get_object_or_404(Review.objects.active(), pk=review_id)
+    review = get_object_or_404(
+        Review.objects.active(),
+        pk=review_id,
+        user=request.user,
+    )
     review.cancel()
     messages.success(
         request,
@@ -172,7 +187,7 @@ def statistics(request: HttpRequest) -> HttpResponse:
         reviews_count=Count("reviews", filter=published_filter),
         average_rating=Avg("reviews__rating", filter=published_filter),
     ).order_by("-movies_count", "genre")
-    users = User.objects.values("name").annotate(
+    users = get_user_model().objects.values("name").annotate(
         reviews_count=Count("reviews", filter=published_filter),
         average_rating=Avg("reviews__rating", filter=published_filter),
         recommended_count=Count(

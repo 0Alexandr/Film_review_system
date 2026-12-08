@@ -13,6 +13,7 @@ urlpatterns = [
     path("", include("homepage.urls")),
     path("movies/", include("catalog.urls")),
     path("reviews/", include("reviews.urls")),
+    path("users/", include("users.urls")),
 ]
 
 handler404 = views.page_not_found

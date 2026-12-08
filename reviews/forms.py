@@ -2,7 +2,7 @@ from django import forms
 from django.utils import timezone
 
 from catalog.models import Movie
-from reviews.models import Review, User
+from reviews.models import Review
 
 
 class ReviewFilterForm(forms.Form):
@@ -11,13 +11,6 @@ class ReviewFilterForm(forms.Form):
         required=False,
         label="Фильм",
         empty_label="Все фильмы",
-        widget=forms.Select(attrs={"class": "form-select"}),
-    )
-    user = forms.ModelChoiceField(
-        queryset=User.objects.order_by("name"),
-        required=False,
-        label="Автор",
-        empty_label="Все авторы",
         widget=forms.Select(attrs={"class": "form-select"}),
     )
     recommended = forms.ChoiceField(
@@ -55,7 +48,6 @@ class ReviewForm(forms.ModelForm):
         model = Review
         fields = (
             "movie",
-            "user",
             "rating",
             "publication_date",
             "recommended",
@@ -63,7 +55,6 @@ class ReviewForm(forms.ModelForm):
         )
         labels = {
             "movie": "Фильм",
-            "user": "Автор",
             "rating": "Оценка",
             "publication_date": "Дата публикации",
             "recommended": "Рекомендует фильм",
@@ -76,7 +67,6 @@ class ReviewForm(forms.ModelForm):
         }
         widgets = {
             "movie": forms.Select(attrs={"class": "form-select"}),
-            "user": forms.Select(attrs={"class": "form-select"}),
             "rating": forms.NumberInput(
                 attrs={"class": "form-control", "min": 1, "max": 10},
             ),
@@ -91,6 +81,11 @@ class ReviewForm(forms.ModelForm):
                 attrs={"class": "form-control", "rows": 4},
             ),
         }
+
+    def __init__(self, *args, author=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if author is not None and not self.instance.pk:
+            self.instance.user = author
 
     def clean_publication_date(self):
         publication_date = self.cleaned_data.get("publication_date")
@@ -109,7 +104,7 @@ class ReviewForm(forms.ModelForm):
     def clean(self):
         cleaned = super().clean()
         movie = cleaned.get("movie")
-        user = cleaned.get("user")
+        user = self.instance.user if self.instance.user_id else None
         if movie is None or user is None:
             return cleaned
         conflict = Review.objects.active().filter(movie=movie, user=user)

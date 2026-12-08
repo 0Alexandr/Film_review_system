@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from reviews.models import Review, User
+from reviews.models import Review
 
 
 class ReviewInline(admin.TabularInline):
@@ -9,19 +9,6 @@ class ReviewInline(admin.TabularInline):
     fields = ("movie", "rating", "recommended", "publication_date", "text")
     readonly_fields = ("publication_date",)
     ordering = ("-publication_date",)
-
-
-@admin.register(User)
-class UserAdmin(admin.ModelAdmin):
-    list_display = ("name", "registration_date", "reviews_count")
-    search_fields = ("name",)
-    ordering = ("name",)
-    list_per_page = 20
-    inlines = (ReviewInline,)
-
-    @admin.display(description="Отзывов")
-    def reviews_count(self, user):
-        return user.reviews.count()
 
 
 @admin.register(Review)

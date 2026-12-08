@@ -98,3 +98,14 @@ main {
   --bs-btn-focus-shadow-rgb: 255, 193, 7;
   font-weight: 500;
 }
+
+form input[type="text"],
+form input[type="email"],
+form input[type="password"] {
+  display: block;
+  width: 100%;
+  padding: 0.375rem 0.75rem;
+  font-size: 1rem;
+  border: 1px solid #dee2e6;
+  border-radius: 0.375rem;
+}

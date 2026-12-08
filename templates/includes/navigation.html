@@ -15,5 +15,21 @@
       <a class="nav-link" href="{% url 'reviews:list' %}">Отзывы</a>
       <a class="nav-link" href="{% url 'reviews:statistics' %}">Статистика</a>
     </div>
+    <div class="navbar-nav ms-auto align-items-center">
+      {% if user.is_authenticated %}
+        {% if is_manager %}
+          <span class="badge text-bg-warning me-2">Менеджер</span>
+        {% endif %}
+        <a class="nav-link" href="{% url 'users:profile' %}">{{ user.name|default:user.username }}</a>
+        <a class="nav-link" href="{% url 'users:password_change' %}">Сменить пароль</a>
+        <form method="post" action="{% url 'users:logout' %}" class="d-flex mb-0">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-outline-warning btn-sm">Выйти</button>
+        </form>
+      {% else %}
+        <a class="nav-link" href="{% url 'users:login' %}">Войти</a>
+        <a class="nav-link" href="{% url 'users:register' %}">Регистрация</a>
+      {% endif %}
+    </div>
   </div>
 </nav>
