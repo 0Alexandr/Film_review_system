@@ -478,7 +478,30 @@ python -m flake8 .
 ```powershell
 python manage.py check
 python manage.py makemigrations --check --dry-run
-python manage.py test
-python -m pytest -q
+python -m pytest -v
 python -m flake8 .
+```
+
+# Автоматизированные тесты (ПР15)
+
+Тесты Django запускаются pytest и плагином pytest-django. Настройки лежат в
+`pytest.ini`: модуль `filmreviews.settings`, поиск файлов `test_*.py`, подробный
+вывод `-v`. Общие фикстуры — в корневом `conftest.py`: пользователи, фильм,
+опубликованный и отменённый отзывы, отзыв другого автора и авторизованный клиент.
+
+Каталоги `tests/` есть в `homepage`, `catalog`, `reviews` и `users`. Проверки
+разложены по моделям, менеджеру `Review.objects.active()`, формам, маршрутам и
+представлениям. Старые файлы `tests.py` на unittest убраны, чтобы не смешиваться
+с пакетом `tests`.
+
+Предметные правила КиноОтзыва: оценка от 1 до 10, нельзя опубликовать отзыв
+прошедшей датой, у автора только один опубликованный отзыв на фильм, отменённый
+отзыв место не занимает. Чужой отзыв по прямому адресу даёт 404, без входа
+список отзывов перенаправляет на `/users/login/`. Отмена выполняется только
+методом POST.
+
+```powershell
+python -m pytest --collect-only
+python -m pytest reviews/tests/test_forms.py
+python -m pytest -v
 ```
